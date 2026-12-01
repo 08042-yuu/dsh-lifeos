@@ -8,6 +8,7 @@ const V2_SETTINGS_KEY = 'lifeos.v2.settings'
 const V2_SETTINGS_CALENDAR_KEY = 'lifeos.v2.calendar'
 
 const V2_SETTINGS_DEFAULTS = {
+  theme: V2_THEME_DEFAULT,
   restoreLastTab: true,
   uiFontSize: 'medium',
   taskView: 'list',
@@ -19,6 +20,7 @@ const V2_SETTINGS_DEFAULTS = {
 }
 
 const V2_SETTINGS_ENUMS = {
+  theme: V2_THEME_KEYS,
   uiFontSize: ['smaller', 'small', 'medium', 'large', 'larger'],
   taskView: ['list', 'board'],
   taskSort: ['custom', 'created', 'date', 'priority'],
@@ -27,7 +29,13 @@ const V2_SETTINGS_ENUMS = {
   notesFontSize: [13, 13.5, 15, 17],
 }
 
+const V2_SETTINGS_THEME_LABELS = V2_THEME_KEYS.reduce(function toLabels(all, key) {
+  all[key] = V2_THEMES[key].name
+  return all
+}, {})
+
 const V2_SETTINGS_LABELS = {
+  theme: V2_SETTINGS_THEME_LABELS,
   uiFontSize: { smaller: '更小', small: '小', medium: '中', large: '大', larger: '更大' },
   taskView: { list: '列表', board: '看板' },
   taskSort: { custom: '自定义', created: '创建时间', date: '日期', priority: '优先级' },
@@ -241,6 +249,103 @@ function v2setToggle(props) {
   )
 }
 
+function v2setThemeGrid(props) {
+  return h(
+    'div',
+    {
+      role: 'radiogroup',
+      'aria-label': '界面主题',
+      style: {
+        display: 'grid',
+        gridTemplateColumns: 'repeat(auto-fill,minmax(148px,1fr))',
+        gap: 8,
+        width: '100%',
+        padding: '4px 0 10px',
+      },
+    },
+    V2_THEME_KEYS.map(function renderTheme(key) {
+      const theme = V2_THEMES[key]
+      const active = key === props.value
+      return h(
+        'button',
+        {
+          key: key,
+          type: 'button',
+          role: 'radio',
+          'aria-checked': active ? 'true' : 'false',
+          onClick: function onClick() {
+            props.onChange(key)
+          },
+          onFocus: function onFocus(event) {
+            Object.assign(event.currentTarget.style, v2FocusRing({}))
+          },
+          onBlur: function onBlur(event) {
+            event.currentTarget.style.boxShadow = 'none'
+          },
+          style: {
+            display: 'flex',
+            alignItems: 'center',
+            gap: 9,
+            padding: '8px 10px',
+            textAlign: 'left',
+            cursor: 'pointer',
+            background: active ? V2_T.accent.soft : V2_T.surface.input,
+            border: '1px solid ' + (active ? V2_T.accent.line : V2_T.border.subtle),
+            borderRadius: V2_T.radius.md,
+            color: V2_T.text.primary,
+          },
+        },
+        h(
+          'span',
+          {
+            'aria-hidden': 'true',
+            style: {
+              width: 30,
+              height: 30,
+              flex: '0 0 auto',
+              position: 'relative',
+              overflow: 'hidden',
+              borderRadius: 7,
+              background: theme.vars['--v2-app'],
+              border: '1px solid ' + theme.vars['--v2-border'],
+            },
+          },
+          h('span', {
+            style: {
+              position: 'absolute',
+              left: 5,
+              right: 5,
+              bottom: 5,
+              height: 6,
+              borderRadius: 3,
+              background: theme.vars['--v2-accent'],
+            },
+          }),
+        ),
+        h(
+          'span',
+          { style: { minWidth: 0 } },
+          h('span', { style: { display: 'block', fontSize: v2fs(V2_T.font.body), fontWeight: 600 } }, theme.name),
+          h(
+            'span',
+            {
+              style: {
+                display: 'block',
+                fontSize: v2fs(V2_T.font.caption),
+                color: V2_T.text.tertiary,
+                whiteSpace: 'nowrap',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+              },
+            },
+            theme.mode === 'light' ? '浅色' : '深色',
+          ),
+        ),
+      )
+    }),
+  )
+}
+
 function v2setAboutRow(label, value, key) {
   return h(
     'div',
@@ -345,6 +450,15 @@ function LifeosSettingsV2() {
       },
       savedAt ? h(V2Icon, { name: 'check', size: 13, color: V2_T.status.success }) : null,
       savedAt ? '已自动保存' : '保存在本机 localStorage；不随导出迁移。',
+    ),
+
+    v2setCard(
+      '外观',
+      '切换立即生效，保存在本机',
+      v2setThemeGrid({
+        value: settings.theme,
+        onChange: function onChangeTheme(value) { commit({ theme: value }) },
+      }),
     ),
 
     v2setCard(
@@ -462,6 +576,14 @@ function LifeosSettingsV2() {
       '',
       [
         v2setAboutRow('插件版本', PLUGIN_VERSION),
+        v2setAboutRow('配色主题', (V2_THEMES[settings.theme] || {}).name || settings.theme),
+        v2setAboutRow(
+          '主题自检',
+          (function themeProbeText() {
+            const probe = v2ThemeProbe()
+            return probe.theme + ' · ' + probe.app + ' · 面板 ' + probe.panels
+          })(),
+        ),
         v2setAboutRow('设置存放', '本机 localStorage（lifeos.v2.settings）'),
         v2setAboutRow('快捷键', 'Ctrl/⌘+Shift+Space 快速记录 · N 新建任务'),
         v2setAboutRow('页签范围', '任务 · 日历 · 习惯 · 笔记'),
